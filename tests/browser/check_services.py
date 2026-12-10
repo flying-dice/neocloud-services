@@ -26,6 +26,36 @@ def unlock(page, code=CODE):
     page.get_by_test_id("access-submit").tap()
 
 
+def cold_start(page, mount, host):
+    held = []
+    asset = "**/uikit.js"
+    page.route(asset, lambda route: held.append(route))
+    with page.expect_request(asset):
+        page.goto(f"{mount}/", wait_until="commit")
+    field = page.get_by_test_id("access-key")
+    button = page.get_by_test_id("access-submit")
+    try:
+        expect(field).to_be_disabled()
+        expect(button).to_be_disabled()
+        initial_url = page.url
+        history_length = page.evaluate("history.length")
+        page.keyboard.press("Enter")
+        assert page.url == initial_url
+        assert page.evaluate("history.length") == history_length
+        assert not host.requests
+        assert len(held) == 1
+    finally:
+        for route in held:
+            route.continue_()
+    expect(button).to_be_enabled()
+    field.fill(CODE)
+    field.press("Enter")
+    expect(row(page, RUNNING)).to_be_visible()
+    assert page.url == initial_url
+    assert not page.evaluate("location.search")
+    assert page.evaluate("history.length") == history_length
+
+
 def partial_list(page, host):
     unlock(page)
     expect(page.get_by_test_id("list")).to_be_visible()
@@ -179,9 +209,12 @@ def run(browser, public_dir, check, viewport, scheme):
                     route.abort()
 
             context.route("**/*", route_local)
-            page.goto(mount if check is compact else f"{mount}/")
+            if check is cold_start:
+                check(page, mount, host)
+            else:
+                page.goto(mount if check is compact else f"{mount}/")
+                check(page, host)
             assert page.evaluate(f"matchMedia('(prefers-color-scheme: {scheme})').matches")
-            check(page, host)
             background = page.get_by_test_id("workspace").evaluate("el => getComputedStyle(el).backgroundColor")
             red, green, blue = map(int, re.findall(r"\d+", background)[:3])
             assert (max(red, green, blue) < 128) == (scheme == "dark"), background
@@ -203,7 +236,7 @@ def main():
             parser.error(f"the extracted public directory is missing {relative}")
         assert all(code.encode() not in asset.read_bytes() for code in (CODE, WRONG_CODE)), asset
     cases = [(check, WIDE, "light") for check in (
-        partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty, reset_access,
+        cold_start, partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty, reset_access,
     )] + [(compact, COMPACT, scheme) for scheme in ("light", "dark")]
     failures = []
     with sync_playwright() as playwright:
