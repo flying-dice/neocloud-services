@@ -1,7 +1,7 @@
 ---
 type: story
 importance: "Must have"
-status: "IN PROGRESS"
+status: "VERIFIED"
 ---
 
 # Inspect operator-approved services in NeoCloud
@@ -16,6 +16,10 @@ As a NeoCloud operator, I want to browse the background services approved for th
 - A missing service manager shows No Service Manager and a reason. A failed refresh keeps the last good readings visible with a stale notice. Retry, a five-second refresh while unlocked, and reconnect update the list and selected detail. Removing a selected unit from the returned list shows its removal in the inspector.
 - The desktop shows filters, list and detail. Medium widths reveal filters through a button; below 700 pixels the app uses a stack with named Back controls. Selection survives resize and every enabled action works with keyboard and touch. Light and dark follow the device setting.
 - The human access code is held in memory and cleared on reload, lock or revoked app access. The app mounts with and without a trailing slash. Only the qualified read routes are available.
+
+## Verification
+
+The sealed Fleet build passed eight browser acceptance cases in Chromium and eight in WebKit against the qualified provider contract. Live checks used operator-approved Windows SCM services and a WSL host without a booted systemd, which verified the unavailable and retry states. Live unit readings on a machine with booted systemd remain unverified.
 
 ## Related
 
