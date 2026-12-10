@@ -13,7 +13,6 @@ const serviceNames = new Intl.Collator(undefined, { numeric: true, sensitivity: 
 const compact = matchMedia('(width < 700px)');
 const wide = matchMedia('(width >= 900px)');
 const rows = new Map();
-let accessKey = '';
 let inventory = null;
 let selection = '';
 let filter = filters[0];
@@ -243,42 +242,12 @@ function setStatus(title = '', message = '', retry = true) {
   get('retry').hidden = !retry;
 }
 
-function lock(message = '', focus = true) {
-  const overlayOpen = get('workspace').dataset.filters === 'open';
-  accessKey = '';
-  listRequest?.abort();
-  clearSelection();
-  inventory = null;
-  filter = filters[0];
-  get('search').value = '';
-  setFiltersOpen(false, false);
-  if (overlayOpen) showList(false);
-  get('workspace').dataset.locked = 'true';
-  get('filter-options').inert = true;
-  get('actions').hidden = true;
-  get('access-form').hidden = false;
-  get('readings').hidden = true;
-  get('access-error').textContent = message;
-  setStatus();
-  renderList();
-  if (focus) get('access-key').focus();
-}
-
 async function request(path, controller) {
   const response = await fetch(new URL('api/services' + path, location.href), {
-    headers: { Authorization: 'Bearer ' + accessKey },
     cache: 'no-store',
     signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
   });
   return { response, body: await response.json() };
-}
-
-function accessFailure(response, body, list = false) {
-  if (response.status === 401 || body.code === 'access-not-configured' || (list && response.status === 403)) {
-    lock(body.error || 'Enter a valid Services access code.');
-    return true;
-  }
-  return false;
 }
 
 async function readDetail() {
@@ -295,7 +264,6 @@ async function readDetail() {
     if (!/^[A-Za-z0-9:_.@-]+$/.test(unit)) throw new Error('Invalid service name');
     const { response, body } = await request('/' + unit, controller);
     if (controller.signal.aborted) return;
-    if (accessFailure(response, body)) return;
     if (response.status === 403) {
       renderDetail(undefined, 'The service is no longer approved.');
       return;
@@ -311,13 +279,13 @@ async function readDetail() {
 }
 
 async function refresh() {
-  if (!accessKey || (listRequest && !listRequest.signal.aborted)) return;
+  if (listRequest && !listRequest.signal.aborted) return;
   const controller = new AbortController();
   listRequest = controller;
   if (!inventory) setStatus('Asking the service manager…', '', false);
   try {
     const { response, body } = await request('', controller);
-    if (controller.signal.aborted || accessFailure(response, body, true)) return;
+    if (controller.signal.aborted) return;
     if (body.code === 'service-provider-unavailable') {
       detailRequest?.abort();
       setStatus('No Service Manager', (body.error || 'No approved service manager is available.') + (inventory ? ' Showing the last readings.' : ''));
@@ -327,6 +295,8 @@ async function refresh() {
     if (!response.ok || !Array.isArray(body.services) || body.manager?.available !== true) {
       throw new Error('The service list was unavailable');
     }
+    get('workspace').dataset.ready = 'true';
+    get('actions').hidden = false;
     inventory = { manager: body.manager, services: body.services.map(normalize) };
     get('readings').hidden = false;
     get('filter-options').inert = false;
@@ -345,17 +315,6 @@ async function refresh() {
   }
 }
 
-get('access-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  accessKey = get('access-key').value.trim();
-  get('access-key').value = '';
-  if (!accessKey) return;
-  get('workspace').dataset.locked = 'false';
-  get('access-form').hidden = true;
-  get('actions').hidden = false;
-  get('inventory-title').focus();
-  void refresh();
-});
 get('search').addEventListener('input', () => {
   const selected = selectedRow();
   if (selection && (!selected || !matches(selected, queryText()))) clearSelection();
@@ -364,18 +323,15 @@ get('search').addEventListener('input', () => {
 get('filters-back').addEventListener('click', () => setFiltersOpen(true));
 get('filters-close').addEventListener('click', () => setFiltersOpen(false));
 get('list-back').addEventListener('click', () => showList());
-get('refresh').addEventListener('click', refresh);
-get('retry').addEventListener('click', refresh);
-get('lock').addEventListener('click', () => lock());
+get('refresh').addEventListener('click', () => refresh());
+get('retry').addEventListener('click', () => refresh());
 wide.addEventListener('change', () => {
   if (wide.matches && get('workspace').dataset.filters === 'open') setFiltersOpen(false, false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && get('workspace').dataset.filters === 'open') setFiltersOpen(false);
 });
-window.addEventListener('online', refresh);
+window.addEventListener('online', () => refresh());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 setInterval(refresh, 5000);
-lock('', false);
-get('access-key').disabled = false;
-get('access-submit').disabled = false;
+void refresh();
