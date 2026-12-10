@@ -31,6 +31,6 @@ python3 scripts/package_release.py v0.1.0-fleet.1 dist
 python3 scripts/package_sealed.py v0.1.0-fleet.1 dist --neoc /path/to/neoc
 ```
 
-The release workflow builds a source tarball and a sealed Linux archive with the pinned neoc 0.4.0-alpha.2 CLI. Install the archive on a scratch node with the declared permissions before catalog registration. The public `GET /apps/services/api/health` checks app loading. The list and unit readings require the application access code.
+The release workflow builds a source tarball and a sealed Linux archive with the pinned neoc 0.4.0-alpha.2 CLI. Install the archive on a scratch node with the declared permissions before catalog registration. The public `GET /apps/services/api/health` checks app loading.
 
 [Requirements](requirements/index.md) · [Approved OS 27 design and Fleet release scope](requirements/designs/003-neocloud-migration.md)
