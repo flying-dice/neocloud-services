@@ -16,6 +16,13 @@ An operator-installed, authenticated loopback provider returns status for approv
 
 The provider supports load and activity status, start mode, description, process ID, and, on Windows, exit code. Settings and Definition values the provider did not report say Not Available. Deployment requires the human access digest and dedicated loopback endpoint and provider bearer credential. The browser keeps its human access key in memory.
 
+The following captures show the approved Windows SCM services on a disposable NeoCloud node running sealed revision `f500957a53278bef`.
+
+| Appearance | iPad | iPhone |
+| --- | --- | --- |
+| Light | [Service list and inspector](images/services-fleet-ipad-light.png) | [Service list](images/services-fleet-iphone-light.png) |
+| Dark | [Service list and inspector](images/services-fleet-ipad-dark.png) | [Service list](images/services-fleet-iphone-dark.png) |
+
 ## Related
 
 - [Product requirements](../index.md)
