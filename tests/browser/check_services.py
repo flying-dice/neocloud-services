@@ -72,6 +72,8 @@ def filter_keyboard(page, host):
     expect(result).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
+    expect(result).to_have_attribute("aria-current", "true")
+    expect(filters["running"]).to_have_attribute("aria-pressed", "true")
     search.fill("")
     filters["stopped"].tap()
     expect(row(page, STOPPED)).to_be_visible()
@@ -97,7 +99,7 @@ def refresh(page, host):
     detail = page.get_by_test_id("detail")
     expect(detail).to_contain_text("Running")
     host.configure(available=False)
-    status = page.get_by_test_id("status")
+    status = page.get_by_test_id("status-message")
     stale = re.compile(r"stale|last (reading|known)", re.I)
     expect(status).to_contain_text(stale, timeout=7500)
     expect(row(page, RUNNING)).to_be_visible()
@@ -105,7 +107,7 @@ def refresh(page, host):
     changed = dict(RUNNING, active="inactive", sub="dead", main_pid=0)
     host.configure(rows=(changed, STARTING, STOPPED))
     expect(detail).to_contain_text("Stopped", timeout=7500)
-    expect(status).not_to_contain_text(stale)
+    expect(status).to_be_hidden()
 
 
 def unavailable_then_empty(page, host):

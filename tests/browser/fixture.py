@@ -27,9 +27,7 @@ def serve(public_dir, api):
                 self.path = f"{MOUNT}/index.html"
                 return super().do_GET()
             if path.startswith(f"{MOUNT}/api/"):
-                size = int(self.headers.get("Content-Length", "0"))
-                data = json.loads(self.rfile.read(size)) if size else None
-                status, result = api.reply(self.command, path.removeprefix(MOUNT), data, self.headers.get("Authorization"))
+                status, result = api.reply(self.command, path.removeprefix(MOUNT), self.headers.get("Authorization"))
                 body = json.dumps(result).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
