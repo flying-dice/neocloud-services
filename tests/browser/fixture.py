@@ -55,8 +55,6 @@ def serve(public_dir, api):
             thread.join()
 
 
-CODE = "aB1c" * 16
-WRONG_CODE = "b2" * 32
 MANAGER_REASON = "The systemd manager has not booted."
 
 
@@ -82,25 +80,18 @@ class ScopedServices:
         self.rows = [STARTING, UNREADABLE, RUNNING, STOPPED, FAILED]
         self.available = True
         self.requests = []
-        self.access_status = 200
 
-    def configure(self, *, available=True, rows=None, access_status=200):
+    def configure(self, *, available=True, rows=None):
         with self.lock:
             self.available = available
-            self.access_status = access_status
             if rows is not None:
                 self.rows = list(rows)
 
     def reply(self, method, path, authorization):
-        authorized = authorization == f"Bearer {CODE}"
         with self.lock:
-            self.requests.append((method, path, authorized))
+            self.requests.append((method, path, authorization))
             if (method, path) == ("GET", "/api/health"):
                 return 200, {"status": "ok"}
-            if not authorized or self.access_status == 401:
-                return 401, {"error": "Enter the application access code.", "code": "unauthorized"}
-            if self.access_status == 403:
-                return 403, {"error": "Application access was refused.", "code": "forbidden"}
             if method != "GET":
                 return 404, {"error": "Not found."}
 

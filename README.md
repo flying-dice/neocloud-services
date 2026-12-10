@@ -10,13 +10,12 @@ Set these deployment secrets in NeoCloud and load a new app revision.
 
 | Secret | Value |
 | --- | --- |
-| `ADMIN_TOKEN_SHA256` | SHA-256 of the ASCII application access code, a 64-character hexadecimal string generated from 32 random bytes. |
 | `PROVIDER_URL` | The configured `http://127.0.0.1:<port>` address. |
-| `PROVIDER_TOKEN` | The provider’s separate 64-character hexadecimal bearer. |
+| `PROVIDER_TOKEN` | The provider’s 64-character hexadecimal bearer. |
 
-Approve the manifest grants for `neocloud:http`, `neocloud:env`, `@neoc/http`, `@neoc/hash`, `@neoc/hex`, `@neoc/hmac` and the app registration URI `kv://apps/registry`. The HTTP grant permits outbound HTTP. The app limits its provider requests to the configured loopback URL and disables redirects.
+Approve the manifest grants for `neocloud:http`, `neocloud:env`, `@neoc/http` and the app registration URI `kv://apps/registry`. The HTTP grant permits outbound HTTP. The app limits its provider requests to the configured loopback URL and disables redirects.
 
-Open `/apps/services` or `/apps/services/` over HTTPS or loopback. Enter the application access code. The browser keeps it in page memory until lock, reload or loss of application access. The provider credential stays with the deployment.
+Open `/apps/services` or `/apps/services/` over HTTPS or loopback. The provider credential stays with the deployment.
 
 ## Verification and releases
 
@@ -32,6 +31,6 @@ python3 scripts/package_release.py v0.1.0-fleet.1 dist
 python3 scripts/package_sealed.py v0.1.0-fleet.1 dist --neoc /path/to/neoc
 ```
 
-The release workflow builds a source tarball and a sealed Linux archive with the pinned neoc 0.4.0-alpha.2 CLI. Install the archive on a scratch node with the declared permissions before catalog registration. The public `GET /apps/services/api/health` checks app loading. The list and unit readings require the application access code.
+The release workflow builds a source tarball and a sealed Linux archive with the pinned neoc 0.4.0-alpha.2 CLI. Install the archive on a scratch node with the declared permissions before catalog registration. The public `GET /apps/services/api/health` checks app loading.
 
 [Requirements](requirements/index.md) · [Approved OS 27 design and Fleet release scope](requirements/designs/003-neocloud-migration.md)

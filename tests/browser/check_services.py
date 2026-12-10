@@ -7,8 +7,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from fixture import (
-    CODE, FAILED, MANAGER_REASON, RUNNING, STARTING, STOPPED, UNREADABLE,
-    WRONG_CODE, ScopedServices, serve,
+    FAILED, MANAGER_REASON, RUNNING, STARTING, STOPPED, UNREADABLE, ScopedServices, serve,
 )
 
 WIDE = {"width": 1100, "height": 780}
@@ -19,45 +18,20 @@ def row(page, service):
     return page.get_by_test_id(f'row-{service["unit"]}')
 
 
-def unlock(page, code=CODE):
-    field = page.get_by_test_id("access-key")
-    expect(field).to_be_editable()
-    field.fill(code)
-    page.get_by_test_id("access-submit").tap()
-
-
 def cold_start(page, mount, host):
-    held = []
-    asset = "**/uikit.js"
-    page.route(asset, lambda route: held.append(route))
-    with page.expect_request(asset):
-        page.goto(f"{mount}/", wait_until="commit")
-    field = page.get_by_test_id("access-key")
-    button = page.get_by_test_id("access-submit")
-    try:
-        expect(field).to_be_disabled()
-        expect(button).to_be_disabled()
-        initial_url = page.url
-        history_length = page.evaluate("history.length")
-        page.keyboard.press("Enter")
-        assert page.url == initial_url
-        assert page.evaluate("history.length") == history_length
-        assert not host.requests
-        assert len(held) == 1
-    finally:
-        for route in held:
-            route.continue_()
-    expect(button).to_be_enabled()
-    field.fill(CODE)
-    field.press("Enter")
+    requests_before_ui = []
+
+    def serve_ui(route):
+        requests_before_ui.append(tuple(host.requests))
+        route.continue_()
+
+    page.route("**/uikit.js", serve_ui)
+    page.goto(f"{mount}/")
     expect(row(page, RUNNING)).to_be_visible()
-    assert page.url == initial_url
-    assert not page.evaluate("location.search")
-    assert page.evaluate("history.length") == history_length
+    assert requests_before_ui == [()]
 
 
 def partial_list(page, host):
-    unlock(page)
     expect(page.get_by_test_id("list")).to_be_visible()
     services = (FAILED, UNREADABLE, STOPPED, RUNNING, STARTING)
     for service in services:
@@ -71,7 +45,7 @@ def partial_list(page, host):
 
 
 def filter_keyboard(page, host):
-    unlock(page)
+    expect(page.get_by_test_id("list")).to_be_visible()
     expect(row(page, STARTING)).to_contain_text("Starting")
     filters = {key: page.get_by_test_id(f"filter-{key}")
                for key in ("all", "running", "stopped", "failed", "auto")}
@@ -112,7 +86,7 @@ def filter_keyboard(page, host):
 
 
 def read_only(page, host):
-    unlock(page)
+    expect(page.get_by_test_id("list")).to_be_visible()
     with page.expect_response(lambda response: response.url.endswith(f'/api/services/{RUNNING["unit"]}')):
         row(page, RUNNING).tap()
     detail = page.get_by_test_id("detail")
@@ -124,7 +98,7 @@ def read_only(page, host):
 
 
 def refresh(page, host):
-    unlock(page)
+    expect(page.get_by_test_id("list")).to_be_visible()
     row(page, RUNNING).tap()
     detail = page.get_by_test_id("detail")
     expect(detail).to_contain_text("Running")
@@ -141,8 +115,6 @@ def refresh(page, host):
 
 
 def unavailable_then_empty(page, host):
-    host.configure(available=False)
-    unlock(page)
     status = page.get_by_test_id("status")
     expect(status).to_contain_text("No Service Manager", ignore_case=True)
     expect(page.get_by_test_id("status-message")).to_contain_text(MANAGER_REASON)
@@ -152,26 +124,8 @@ def unavailable_then_empty(page, host):
     expect(status).not_to_contain_text("No Service Manager", ignore_case=True)
 
 
-def reset_access(page, host):
-    with page.expect_response(lambda response: response.url.endswith("/api/services") and response.status == 401):
-        unlock(page, WRONG_CODE)
-    expect(page.get_by_test_id("access-form")).to_be_visible()
-    expect(row(page, RUNNING)).to_have_count(0)
-    for refusal in (401, 403):
-        host.configure()
-        unlock(page)
-        row(page, RUNNING).tap()
-        expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
-        host.configure(access_status=refusal)
-        page.get_by_test_id("refresh").tap()
-        expect(page.get_by_test_id("access-form")).to_be_visible()
-        expect(row(page, RUNNING)).to_have_count(0)
-        expect(page.get_by_test_id("detail").get_by_text(RUNNING["unit"])).to_have_count(0)
-        expect(page.get_by_test_id("access-key")).to_have_value("")
-
-
 def compact(page, host):
-    unlock(page)
+    expect(page.get_by_test_id("list")).to_be_visible()
     page.get_by_test_id("filters-back").tap()
     expect(page.get_by_test_id("filters")).to_be_visible()
     page.get_by_test_id("filter-running").tap()
@@ -190,6 +144,8 @@ def compact(page, host):
 
 def run(browser, public_dir, check, viewport, scheme):
     host = ScopedServices()
+    if check is unavailable_then_empty:
+        host.configure(available=False)
     with serve(public_dir, host) as mount:
         context = browser.new_context(viewport=viewport, has_touch=True, color_scheme=scheme)
         try:
@@ -219,7 +175,8 @@ def run(browser, public_dir, check, viewport, scheme):
             red, green, blue = map(int, re.findall(r"\d+", background)[:3])
             assert (max(red, green, blue) < 128) == (scheme == "dark"), background
             assert not errors, errors
-            assert all(method == "GET" for method, _, _ in host.requests), host.requests
+            expect(page.locator('input[type=password]')).to_have_count(0)
+            assert all(method == "GET" and auth is None for method, _, auth in host.requests), host.requests
         finally:
             context.close()
 
@@ -234,9 +191,8 @@ def main():
         asset = args.public_dir / relative
         if not asset.is_file():
             parser.error(f"the extracted public directory is missing {relative}")
-        assert all(code.encode() not in asset.read_bytes() for code in (CODE, WRONG_CODE)), asset
     cases = [(check, WIDE, "light") for check in (
-        cold_start, partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty, reset_access,
+        cold_start, partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty,
     )] + [(compact, COMPACT, scheme) for scheme in ("light", "dark")]
     failures = []
     with sync_playwright() as playwright:

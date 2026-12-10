@@ -1,6 +1,5 @@
 -- Services: the status of the services the operator approved, through the operator's loopback provider.
 -- Read-only here: nothing starts, stops, registers or edits a service, and no agent surface exists.
-local Auth = require("auth")
 local Provider = require("provider")
 local Relay = require("relay")
 local http = require("neocloud:http")
@@ -23,10 +22,6 @@ http.on_request(function(req)
 	if req.path:sub(1, 5) ~= "/api/" then
 		return http.response(404, { error = "Not found." })
 	end
-	local ok, refusal = Auth.check(req)
-	if not ok then
-		return refusal
-	end
 	if req.method == "GET" and req.path == "/api/services" then
 		local status, doc = Provider.call("GET", "/v1/services")
 		return Relay.answer(CODE, status, doc)
@@ -34,7 +29,7 @@ http.on_request(function(req)
 	local unit = req.path:match("^/api/services/([^/]+)$")
 	if req.method == "GET" and unit then
 		if #unit > 140 or not unit:match("^[%w:_.@%-]+$") then
-			return Auth.failure(422, "That is not a service name.", "bad-service")
+			return http.response(422, { error = "That is not a service name.", code = "bad-service" }, { ["cache-control"] = "no-store" })
 		end
 		local status, doc = Provider.call("GET", "/v1/services/" .. unit)
 		return Relay.answer(CODE, status, doc)
