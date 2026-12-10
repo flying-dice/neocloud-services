@@ -1,0 +1,225 @@
+"""Exercise the packaged Services browser interface with the qualified API shape."""
+
+import argparse
+from pathlib import Path
+import re
+
+from playwright.sync_api import expect, sync_playwright
+
+from fixture import (
+    CODE, FAILED, MANAGER_REASON, RUNNING, STARTING, STOPPED, UNREADABLE,
+    WRONG_CODE, ScopedServices, serve,
+)
+
+WIDE = {"width": 1100, "height": 780}
+COMPACT = {"width": 360, "height": 420}
+
+
+def row(page, service):
+    return page.get_by_test_id(f'row-{service["unit"]}')
+
+
+def unlock(page, code=CODE):
+    field = page.get_by_test_id("access-key")
+    expect(field).to_be_editable()
+    field.fill(code)
+    page.get_by_test_id("access-submit").tap()
+
+
+def partial_list(page, host):
+    unlock(page)
+    expect(page.get_by_test_id("list")).to_be_visible()
+    services = (FAILED, UNREADABLE, STOPPED, RUNNING, STARTING)
+    for service in services:
+        expect(row(page, service)).to_be_visible()
+    positions = [row(page, service).bounding_box()["y"] for service in services]
+    assert positions == sorted(set(positions)), positions
+    expect(page.get_by_test_id("count")).to_contain_text("2 running of 5")
+    expect(page.get_by_test_id("partial")).to_contain_text(re.compile(r"1.*(read|unavailable|failed)", re.I))
+    row(page, UNREADABLE).tap()
+    expect(page.get_by_test_id("detail")).to_contain_text(UNREADABLE["error"])
+
+
+def filter_keyboard(page, host):
+    unlock(page)
+    expect(row(page, STARTING)).to_contain_text("Starting")
+    filters = {key: page.get_by_test_id(f"filter-{key}")
+               for key in ("all", "running", "stopped", "failed", "auto")}
+    counts = {"all": 5, "running": 2, "stopped": 1, "failed": 1, "auto": 2}
+    for key, count in counts.items():
+        expect(filters[key]).to_contain_text(str(count))
+    filters["running"].tap()
+    expect(row(page, STARTING)).to_be_visible()
+    expect(row(page, STOPPED)).to_be_hidden()
+    search = page.get_by_test_id("search")
+    search.fill("INDEX")
+    expect(row(page, RUNNING)).to_be_visible()
+    expect(row(page, STARTING)).to_be_hidden()
+    expect(filters["running"]).to_contain_text("2")
+    search.fill("typo")
+    expect(page.get_by_test_id("empty")).to_contain_text("No matching services")
+    expect(page.get_by_test_id("empty")).to_contain_text("typo")
+    search.fill("   ")
+    expect(row(page, STARTING)).to_be_visible()
+    search.fill("SVC2")
+    expect(row(page, RUNNING)).to_be_visible()
+    # The row must be reachable via the actual browser's tab order.
+    result = row(page, RUNNING)
+    for _ in range(20):
+        if result.evaluate("el => el === document.activeElement"):
+            break
+        page.keyboard.press("Tab")
+    expect(result).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
+    search.fill("")
+    filters["stopped"].tap()
+    expect(row(page, STOPPED)).to_be_visible()
+    expect(row(page, RUNNING)).to_be_hidden()
+    expect(page.get_by_test_id("detail")).not_to_contain_text(RUNNING["unit"])
+
+
+def read_only(page, host):
+    unlock(page)
+    with page.expect_response(lambda response: response.url.endswith(f'/api/services/{RUNNING["unit"]}')):
+        row(page, RUNNING).tap()
+    detail = page.get_by_test_id("detail")
+    for text in (RUNNING["unit"], "Running", RUNNING["description"], str(RUNNING["main_pid"]),
+                 "Start Automatically", "Not Available", "Program"):
+        expect(detail).to_contain_text(text, ignore_case=True)
+    actions = detail.get_by_role("button", name=re.compile(r"^(Start|Stop|Restart|Save|Unregister|Edit)$", re.I))
+    expect(actions).to_have_count(0)
+
+
+def refresh(page, host):
+    unlock(page)
+    row(page, RUNNING).tap()
+    detail = page.get_by_test_id("detail")
+    expect(detail).to_contain_text("Running")
+    host.configure(available=False)
+    status = page.get_by_test_id("status")
+    stale = re.compile(r"stale|last (reading|known)", re.I)
+    expect(status).to_contain_text(stale, timeout=7500)
+    expect(row(page, RUNNING)).to_be_visible()
+    expect(detail).to_contain_text(RUNNING["unit"])
+    changed = dict(RUNNING, active="inactive", sub="dead", main_pid=0)
+    host.configure(rows=(changed, STARTING, STOPPED))
+    expect(detail).to_contain_text("Stopped", timeout=7500)
+    expect(status).not_to_contain_text(stale)
+
+
+def unavailable_then_empty(page, host):
+    host.configure(available=False)
+    unlock(page)
+    status = page.get_by_test_id("status")
+    expect(status).to_contain_text("No Service Manager", ignore_case=True)
+    expect(page.get_by_test_id("status-message")).to_contain_text(MANAGER_REASON)
+    host.configure(rows=())
+    page.get_by_test_id("retry").tap()
+    expect(page.get_by_test_id("empty")).to_contain_text("No Services", ignore_case=True)
+    expect(status).not_to_contain_text("No Service Manager", ignore_case=True)
+
+
+def reset_access(page, host):
+    with page.expect_response(lambda response: response.url.endswith("/api/services") and response.status == 401):
+        unlock(page, WRONG_CODE)
+    expect(page.get_by_test_id("access-form")).to_be_visible()
+    expect(row(page, RUNNING)).to_have_count(0)
+    for refusal in (401, 403):
+        host.configure()
+        unlock(page)
+        row(page, RUNNING).tap()
+        expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
+        host.configure(access_status=refusal)
+        page.get_by_test_id("refresh").tap()
+        expect(page.get_by_test_id("access-form")).to_be_visible()
+        expect(row(page, RUNNING)).to_have_count(0)
+        expect(page.get_by_test_id("detail").get_by_text(RUNNING["unit"])).to_have_count(0)
+        expect(page.get_by_test_id("access-key")).to_have_value("")
+
+
+def compact(page, host):
+    unlock(page)
+    page.get_by_test_id("filters-back").tap()
+    expect(page.get_by_test_id("filters")).to_be_visible()
+    page.get_by_test_id("filter-running").tap()
+    expect(page.get_by_test_id("list")).to_be_visible()
+    expect(page.get_by_test_id("filters")).to_be_hidden()
+    row(page, RUNNING).tap()
+    expect(page.get_by_test_id("detail")).to_be_visible()
+    expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
+    expect(page.get_by_test_id("list")).to_be_hidden()
+    page.get_by_test_id("list-back").tap()
+    expect(row(page, RUNNING)).to_be_visible()
+    page.get_by_test_id("filters-back").tap()
+    expect(page.get_by_test_id("filters")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def run(browser, public_dir, check, viewport, scheme):
+    host = ScopedServices()
+    with serve(public_dir, host) as mount:
+        context = browser.new_context(viewport=viewport, has_touch=True, color_scheme=scheme)
+        try:
+            page = context.new_page()
+            page.set_default_timeout(7500)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("response", lambda response: errors.append(response.url)
+                    if response.status >= 400 and "/api/" not in response.url else None)
+            origin = mount.removesuffix("/apps/services")
+
+            def route_local(route):
+                if route.request.url.startswith(origin + "/"):
+                    route.continue_()
+                else:
+                    errors.append(f"External request: {route.request.url}")
+                    route.abort()
+
+            context.route("**/*", route_local)
+            page.goto(mount if check is compact else f"{mount}/")
+            assert page.evaluate(f"matchMedia('(prefers-color-scheme: {scheme})').matches")
+            check(page, host)
+            background = page.get_by_test_id("workspace").evaluate("el => getComputedStyle(el).backgroundColor")
+            red, green, blue = map(int, re.findall(r"\d+", background)[:3])
+            assert (max(red, green, blue) < 128) == (scheme == "dark"), background
+            assert not errors, errors
+            assert all(method == "GET" for method, _, _ in host.requests), host.requests
+        finally:
+            context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=("chromium", "webkit"), required=True)
+    parser.add_argument("--public-dir", type=Path, required=True)
+    parser.add_argument("--browser-executable", type=Path, help="Use an existing local browser binary")
+    args = parser.parse_args()
+    for relative in ("index.html", "app.js", "app.css", "uikit.js"):
+        asset = args.public_dir / relative
+        if not asset.is_file():
+            parser.error(f"the extracted public directory is missing {relative}")
+        assert all(code.encode() not in asset.read_bytes() for code in (CODE, WRONG_CODE)), asset
+    cases = [(check, WIDE, "light") for check in (
+        partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty, reset_access,
+    )] + [(compact, COMPACT, scheme) for scheme in ("light", "dark")]
+    failures = []
+    with sync_playwright() as playwright:
+        browser_type = getattr(playwright, args.browser)
+        browser = browser_type.launch(executable_path=args.browser_executable)
+        try:
+            for check, viewport, scheme in cases:
+                label = f"{args.browser}: {check.__name__} ({scheme})"
+                try:
+                    run(browser, args.public_dir, check, viewport, scheme)
+                    print(f"{label} passed", flush=True)
+                except Exception as failure:
+                    failures.append(f"{label}\n{failure}")
+        finally:
+            browser.close()
+    if failures:
+        raise AssertionError("\n\n".join(failures))
+
+
+if __name__ == "__main__":
+    main()
