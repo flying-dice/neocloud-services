@@ -377,3 +377,5 @@ window.addEventListener('online', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 setInterval(refresh, 5000);
 lock('', false);
+get('access-key').disabled = false;
+get('access-submit').disabled = false;

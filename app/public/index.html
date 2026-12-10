@@ -16,7 +16,7 @@
 </head>
 <body>
   <ui-window draws-system-chrome="false" tint-color="var(--accent)">
-    <div id="workspace" class="workspace" data-screen="list" data-testid="workspace">
+    <div id="workspace" class="workspace" data-screen="list" data-locked="true" data-testid="workspace">
       <aside id="filters" aria-label="Service filters" data-testid="filters">
         <header class="sidebar-title">
           <button id="filters-close" class="round" type="button" aria-label="Back to services" data-testid="filters-close">
@@ -43,12 +43,12 @@
               </button>
             </div>
           </header>
-          <form id="access-form" class="card" data-testid="access-form">
+          <form id="access-form" method="post" class="card" data-testid="access-form">
             <h2>Services is locked</h2>
             <p>Enter the Services access code from your NeoCloud operator.</p>
             <label for="access-key">Services access code</label>
-            <input id="access-key" type="password" autocomplete="off" required data-testid="access-key">
-            <button type="submit" class="primary" data-testid="access-submit">Unlock Services</button>
+            <input id="access-key" type="password" autocomplete="off" required disabled data-testid="access-key">
+            <button type="submit" id="access-submit" class="primary" disabled data-testid="access-submit">Unlock Services</button>
             <p id="access-error" role="alert" data-testid="access-error"></p>
           </form>
           <div id="status-panel" class="card" hidden>

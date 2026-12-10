@@ -15,7 +15,7 @@ As a NeoCloud operator, I want to browse the background services approved for th
 - The selected service opens a read-only Settings and Definition view. State always appears in words. Fields absent from the qualified provider response say Not Available. A unit no longer approved or individually unreadable reports the corresponding detail failure without hiding other services.
 - A missing service manager shows No Service Manager and a reason. A failed refresh keeps the last good readings visible with a stale notice. Retry, a five-second refresh while unlocked, and reconnect update the list and selected detail. Removing a selected unit from the returned list shows its removal in the inspector.
 - The desktop shows filters, list and detail. Medium widths reveal filters through a button; below 700 pixels the app uses a stack with named Back controls. Selection survives resize and every enabled action works with keyboard and touch. Light and dark follow the device setting.
-- The human access code is held in memory and cleared on reload, lock or revoked app access. The app mounts with and without a trailing slash. Only the qualified read routes are available.
+- The human access code is held in memory and cleared on reload, lock or revoked app access. During startup the access controls stay disabled until submission can run in the app. Entering and submitting a code leaves the address and browser history free of credentials. The app mounts with and without a trailing slash. Only the qualified read routes are available.
 
 ## Verification
 
