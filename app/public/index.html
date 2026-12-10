@@ -3,32 +3,82 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
   <title>Services</title>
-  <link rel="stylesheet" href="./vendor/framework7-bundle.min.css">
-
-  <script src="./vendor/framework7-bundle.min.js" defer></script>
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" id="app-styles">
+  <script>
+    if (/^\/apps\/[^/]+$/.test(location.pathname)) {
+      history.replaceState(null, '', location.pathname + '/' + location.search + location.hash);
+    }
+    document.getElementById('app-styles').href = './app.css';
+  </script>
 </head>
 <body>
-  <div id="app">
-    <div class="view view-main view-init">
-      <div class="page" data-name="services">
-        <div class="navbar">
-          <div class="navbar-bg"></div>
-          <div class="navbar-inner"><div class="title">Services</div><div class="right"><button class="button" type="button" disabled>Add Service</button></div></div>
-        </div>
-        <main class="page-content">
-
-          <section class="card card-outline" aria-labelledby="availability">
-            <h1 class="card-header" id="availability">Asking the service manager…</h1>
-            <div class="card-content card-content-padding" id="availability-detail" role="status"></div>
-            <div class="card-footer">
-              <button class="button button-fill button-large" id="retry" type="button">Try Again</button>
+  <ui-window draws-system-chrome="false" tint-color="var(--accent)">
+    <div id="workspace" class="workspace" data-screen="list" data-testid="workspace">
+      <aside id="filters" aria-label="Service filters" data-testid="filters">
+        <header class="sidebar-title">
+          <button id="filters-close" class="round" type="button" aria-label="Back to services" data-testid="filters-close">
+            <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view>
+          </button>
+          <h2 id="filters-title" tabindex="-1"><ui-image-view image="gear" aria-hidden="true"></ui-image-view> Services</h2>
+        </header>
+        <nav id="filter-options" aria-label="Filter by state" inert></nav>
+        <p id="manager" class="muted" data-testid="manager"></p>
+      </aside>
+      <main class="columns">
+        <section id="inventory" aria-labelledby="inventory-title">
+          <header class="titlebar">
+            <h1 id="inventory-title" tabindex="-1">Services</h1>
+            <div id="actions" class="actions" hidden>
+              <button id="refresh" type="button" class="round" aria-label="Refresh services" data-testid="refresh">
+                <ui-image-view image="arrow-clockwise" aria-hidden="true"></ui-image-view>
+              </button>
+              <button id="lock" type="button" class="round" aria-label="Lock Services" data-testid="lock">
+                <ui-image-view image="lock" aria-hidden="true"></ui-image-view>
+              </button>
+              <button id="filters-back" type="button" class="round" aria-label="Filters" aria-controls="filters" aria-expanded="false" data-testid="filters-back">
+                <ui-image-view image="sliders-horizontal" aria-hidden="true"></ui-image-view>
+              </button>
             </div>
-          </section>
-        </main>
-      </div>
+          </header>
+          <form id="access-form" class="card" data-testid="access-form">
+            <h2>Services is locked</h2>
+            <p>Enter the Services access code from your NeoCloud operator.</p>
+            <label for="access-key">Services access code</label>
+            <input id="access-key" type="password" autocomplete="off" required data-testid="access-key">
+            <button type="submit" class="primary" data-testid="access-submit">Unlock Services</button>
+            <p id="access-error" role="alert" data-testid="access-error"></p>
+          </form>
+          <div id="status-panel" class="card" hidden>
+            <div role="status">
+              <h2 id="status" data-testid="status"></h2>
+              <p id="status-message" data-testid="status-message"></p>
+            </div>
+            <button id="retry" type="button" class="primary" data-testid="retry">Try Again</button>
+          </div>
+          <div id="readings" hidden>
+            <label class="search">
+              <ui-image-view image="magnifying-glass" aria-hidden="true"></ui-image-view>
+              <input id="search" type="search" placeholder="Find a service" aria-label="Find a service" data-testid="search">
+            </label>
+            <div class="caption"><strong id="filter-label"></strong><span id="count" data-testid="count"></span></div>
+            <p id="partial" role="status" class="muted" data-testid="partial" hidden></p>
+            <ul id="list" class="card" aria-label="Approved services" data-testid="list"></ul>
+            <div id="empty" class="card" data-testid="empty" hidden></div>
+          </div>
+        </section>
+        <section id="inspector" aria-labelledby="inspector-title">
+          <button id="list-back" type="button" class="back" data-testid="list-back">
+            <ui-image-view image="caret-left" aria-hidden="true"></ui-image-view><span></span>
+          </button>
+          <header class="titlebar"><h2 id="inspector-title" tabindex="-1">Service</h2></header>
+          <section id="detail" data-testid="detail"></section>
+        </section>
+      </main>
     </div>
-  </div>
+  </ui-window>
+  <script type="module">import(new URL('./app.js', location.href));</script>
 </body>
 </html>
