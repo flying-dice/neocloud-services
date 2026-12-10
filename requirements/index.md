@@ -17,6 +17,8 @@ A service is a program the operating system's service manager (systemd, launchd 
 
 Grounded in the user's brief (a Services app in the same family as Skills, with a Swift-prototyped design) and one read of the current app, done at the user's request. The vault describes the intended product; where a story differs from today's behaviour it is called out in a decision or open question. The sample services in the design are invented.
 
+The Fleet release delivers operator-scoped, read-only inspection under [story 015](stories/015-inspect-approved-services-in-neocloud.md). The remaining stories describe the broader Services product.
+
 ## Stories
 
 - [Browse services](stories/001-browse-services.md)
@@ -33,6 +35,8 @@ Grounded in the user's brief (a Services app in the same family as Skills, with 
 - [Recover when nothing loads](stories/012-recover-when-nothing-loads.md)
 - [List services as an agent](stories/013-list-services-as-an-agent.md)
 - [Use Services in a narrow window](stories/014-use-in-a-narrow-window.md)
+
+- [Inspect operator-approved services in NeoCloud](stories/015-inspect-approved-services-in-neocloud.md)
 
 ## Designs
 
