@@ -1,4 +1,4 @@
-import './uikit.js';
+import { observeWorkspaceBreakpointFocus } from './uikit.js';
 import { automatic, autoLabel, detailFacts, detailLine, normalize, state } from './service.js';
 
 const get = (id) => document.getElementById(id);
@@ -37,13 +37,20 @@ function backLabel() {
   return filter.key === 'auto' ? 'Back' : filter.label;
 }
 
+function showingCompactDetail() {
+  return compact.matches && get('workspace').classList.contains('show-detail');
+}
+
 function setFiltersOpen(open, focus = true) {
   const visible = open && !wide.matches;
   get('workspace').classList.toggle('show-primary', visible);
   get('filters-back').setAttribute('aria-expanded', String(visible));
   get('inventory').inert = visible;
   get('inspector').inert = visible;
-  if (focus) get(visible ? 'filters-title' : 'filters-back').focus();
+  if (focus) {
+    if (visible) get('filters-title').focus();
+    else get(showingCompactDetail() ? 'inspector-title' : 'filters-back').focus();
+  }
 }
 
 function showList(focus = true) {
@@ -329,8 +336,21 @@ get('scrim').addEventListener('click', () => setFiltersOpen(false));
 get('list-back').addEventListener('click', () => showList());
 get('refresh').addEventListener('click', () => refresh());
 get('retry').addEventListener('click', () => refresh());
-wide.addEventListener('change', () => {
-  if (wide.matches && get('workspace').classList.contains('show-primary')) setFiltersOpen(false, false);
+observeWorkspaceBreakpointFocus(get('workspace'), {
+  breakpoints: [wide, compact],
+  onChange(breakpoint) {
+    if (breakpoint === wide && wide.matches && get('workspace').classList.contains('show-primary')) {
+      setFiltersOpen(false, false);
+    }
+  },
+  fallback(previousFocus) {
+    const compactDetail = showingCompactDetail();
+    if (previousFocus === get('filters-back') || get('filters').contains(previousFocus)) {
+      if (wide.matches) return get('filters-title');
+      if (!compactDetail) return get('filters-back');
+    }
+    return get(compactDetail || previousFocus === get('list-back') ? 'inspector-title' : 'inventory-title');
+  },
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && get('workspace').classList.contains('show-primary')) setFiltersOpen(false);
