@@ -39,14 +39,15 @@ function backLabel() {
 
 function setFiltersOpen(open, focus = true) {
   const visible = open && !wide.matches;
-  get('workspace').dataset.filters = visible ? 'open' : 'closed';
+  get('workspace').classList.toggle('show-primary', visible);
   get('filters-back').setAttribute('aria-expanded', String(visible));
-  document.querySelector('.columns').inert = visible;
+  get('inventory').inert = visible;
+  get('inspector').inert = visible;
   if (focus) get(visible ? 'filters-title' : 'filters-back').focus();
 }
 
 function showList(focus = true) {
-  get('workspace').dataset.screen = 'list';
+  get('workspace').classList.remove('show-detail');
   if (focus) (rows.get(selection)?.button || get('inventory-title')).focus();
 }
 
@@ -55,6 +56,7 @@ for (const option of filters) {
   button.type = 'button';
   button.tabIndex = 0;
   button.dataset.testid = 'filter-' + option.key;
+  button.classList.add('ui-list-row', 'ui-list-row--sidebar');
   option.button = button;
   option.count = element('span', '0', 'filter-count');
   button.append(icon(option.icon), element('span', option.label), option.count);
@@ -93,9 +95,10 @@ function makeRow(unit) {
   button.type = 'button';
   button.tabIndex = 0;
   button.dataset.testid = 'row-' + unit;
+  button.classList.add('ui-list-row');
   button.addEventListener('click', () => {
     selection = unit;
-    get('workspace').dataset.screen = 'detail';
+    get('workspace').classList.add('show-detail');
     renderList();
     renderDetail(selectedRow(), 'Asking the service manager…');
     void readDetail();
@@ -295,7 +298,7 @@ async function refresh() {
     if (!response.ok || !Array.isArray(body.services) || body.manager?.available !== true) {
       throw new Error('The service list was unavailable');
     }
-    get('workspace').dataset.ready = 'true';
+    get('workspace').classList.remove('ui-workspace--hide-primary', 'ui-workspace--no-detail');
     get('actions').hidden = false;
     inventory = { manager: body.manager, services: body.services.map(normalize) };
     get('readings').hidden = false;
@@ -322,14 +325,15 @@ get('search').addEventListener('input', () => {
 });
 get('filters-back').addEventListener('click', () => setFiltersOpen(true));
 get('filters-close').addEventListener('click', () => setFiltersOpen(false));
+get('scrim').addEventListener('click', () => setFiltersOpen(false));
 get('list-back').addEventListener('click', () => showList());
 get('refresh').addEventListener('click', () => refresh());
 get('retry').addEventListener('click', () => refresh());
 wide.addEventListener('change', () => {
-  if (wide.matches && get('workspace').dataset.filters === 'open') setFiltersOpen(false, false);
+  if (wide.matches && get('workspace').classList.contains('show-primary')) setFiltersOpen(false, false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && get('workspace').dataset.filters === 'open') setFiltersOpen(false);
+  if (event.key === 'Escape' && get('workspace').classList.contains('show-primary')) setFiltersOpen(false);
 });
 window.addEventListener('online', () => refresh());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
