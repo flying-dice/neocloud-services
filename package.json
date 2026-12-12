@@ -15,7 +15,7 @@
     "@phosphor-icons/core": "2.1.1",
     "@sveltejs/vite-plugin-svelte": "7.3.2",
     "typescript": "7.0.2",
-    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/0265142d84192bb9b7ba068328502f62679795f6",
+    "uikit-lit": "https://codeload.github.com/flying-dice/uikit-lit/tar.gz/50af971a586a5180e5efd7f3cdfb68d9939963b1",
     "vite": "8.4.0"
   }
 }
