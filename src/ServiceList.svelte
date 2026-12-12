@@ -1,5 +1,4 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import { app, choose, currentFilter, emptyMessage, refresh, search, setFiltersOpen, summary, unreadable, visible } from './services.svelte.js';
   import { autoLabel, automatic, detailLine, look, state } from './service.js';
 
@@ -11,11 +10,8 @@
   <header class="ui-title-bar">
     <h1 id="inventory-title" class="ui-title-bar-title" tabindex="-1">Services</h1>
     {#if app.inventory}
+      <!-- The card draws no Refresh control: the list refreshes on its own (story 011) and a stale reading offers Try Again. -->
       <div class="ui-title-bar-actions">
-        <button class="ui-toolbar-icon ui-toolbar-icon--glass" type="button" aria-label="Refresh services" data-testid="refresh"
-          onclick={() => refresh()}>
-          <ui-image-view image="arrow.clockwise" point-size="19" aria-hidden="true"></ui-image-view>
-        </button>
         <button id="filters-back" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-toggle" type="button" aria-label="Filters"
           aria-controls="filters" aria-expanded={app.filtersOpen} data-testid="filters-back" onclick={() => setFiltersOpen(true)}>
           <ui-image-view image="slider.horizontal.3" point-size="19" aria-hidden="true"></ui-image-view>
@@ -35,18 +31,22 @@
       </ui-content-unavailable-view>
     </div>
   {:else if app.inventory}
-    <ui-search-text-field class="search" appearance="grouped" placeholder="Find a service" accessibility-label="Find a service"
-      clear-button-mode="whileEditing" maxlength="200" text={app.query} data-testid="search"
-      oneditingChanged={event => search(event.detail.text)}></ui-search-text-field>
-    <div class="ui-workspace-scroll readings">
+    <div class="ui-list-header">
+      <ui-search-text-field appearance="grouped" placeholder="Find a service" accessibility-label="Find a service"
+        clear-button-mode="whileEditing" maxlength="200" text={app.query} data-testid="search"
+        oneditingChanged={event => search(event.detail.text)}></ui-search-text-field>
+      <p class="ui-list-header-summary summary">
+        <span class="ui-list-state" data-tone="tint">{currentFilter().label}</span><span data-testid="count">{summary()}</span>
+      </p>
+      {#if unreadable()}<p class="ui-list-header-summary" role="status" data-testid="partial">{unreadable()}</p>{/if}
+    </div>
+    <div class="ui-workspace-scroll ui-list-stack">
       {#if app.status}
-        <p class="notice" role="status" data-testid="status">
+        <p class="ui-section-footer" role="status" data-testid="status">
           <strong>{app.status.title}.</strong> {app.status.message}
           <button class="ui-toolbar-back" type="button" data-testid="retry" onclick={() => refresh()}>Try Again</button>
         </p>
       {/if}
-      <p class="caption"><strong>{currentFilter().label}</strong><span data-testid="count">{summary()}</span></p>
-      {#if unreadable()}<p class="caption ui-list-secondary" role="status" data-testid="partial">{unreadable()}</p>{/if}
       {#if rows.length}
         <ul class="ui-list ui-list--grouped ui-list--grouped-media" aria-label="Approved services" data-testid="list">
           {#each rows as record (record.unit)}
@@ -55,7 +55,7 @@
             <li>
               <button id={'row-' + record.unit} class="ui-list-row ui-list-row--media" type="button" aria-current={current}
                 data-testid={'row-' + record.unit} onclick={() => choose(record.unit)}>
-                <IconTile {tone} {symbol} />
+                <ui-icon-tile image={symbol} data-tone={tone}></ui-icon-tile>
                 <span class="ui-list-content">
                   <span class="ui-list-headline">
                     <span class="ui-list-title">{record.unit}</span>
@@ -68,8 +68,8 @@
                     {/if}
                   </span>
                   {#if record.description}<span class="ui-list-subtitle">{record.description}</span>{/if}
-                  <span class="ui-list-footnote ui-list-secondary reading">
-                    <span>{#if !app.compact}<span class="ui-list-state" data-tone={tone}>{state(record)}</span>{' · '}{/if}{detailLine(record)}</span>
+                  <span class="ui-list-subtitle ui-list-secondary" data-testid="reading">
+                    {#if !app.compact}<span class="ui-list-state" data-tone={tone}>{state(record)}</span>{' · '}{/if}{detailLine(record)}
                   </span>
                   {#if record.ok}
                     <span class="ui-list-footnote ui-list-secondary">

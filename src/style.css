@@ -1,29 +1,32 @@
-/* What the approved Services card has of its own (neocloud-apps/design/2026-12-03-migration-review/13-services.png).
-   The accent is the window's tint-color (App.svelte); everything else is the kit's. */
+/* What the approved Services card has of its own (neocloud-apps/design/2026-12-03-migration-review/13-services.png):
+   placement and the kit's per-card hooks. The accent is the window's tint-color (App.svelte); everything else is the kit's. */
 
-/* The card's dividers: about 225 and 560 at 1032 wide, 320 for the list beside the overlay filters. */
+/* The card's dividers: about 225 and 560 at 1032 wide, 320 for the list beside the overlay filters; the phone's Back
+   8 in, the service manager at the sidebar's foot. */
 .ui-workspace {
   --ui-workspace-primary-width: clamp(196px, 21.8vw, 280px);
   --ui-workspace-list-width: clamp(280px, 32.46vw, 340px);
   --ui-workspace-medium-list-width: 320px;
+  --ui-workspace-detail-back-inset: 8px;
+  --ui-workspace-pane-foot-padding: 10px 16px 12px;
 }
 
-/* Sidebar: filters 12 in from the pane, the service manager at the foot */
-.filters { padding: 4px 12px 12px; }
-.manager { margin: 0; padding: 12px 16px; }
+/* Sidebar: 44 pt filter rows 11 apart (a 55 pt pitch). */
+.filters { --ui-list-spaced-gap: 11px; --ui-list-sidebar-row-padding: 0 12px; }
 
-/* List: 36 pt service tiles; search, summary and list 16 in */
-:is(.ui-list-row--media, .service-heading) .ui-list-icon-tile { --ui-icon-tile-size: 36px; }
-.search { display: flex; margin: 0 16px 8px; }
-.readings { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 0 16px 24px; }
-.caption { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; color: var(--ui-list-secondary); }
-.caption strong { color: var(--ui-tint); font-weight: 600; }
-.notice { margin: 0; font-size: 13px; color: var(--ui-list-secondary); }
-.reading { font-size: 15px; line-height: 20px; }
+/* List: 36 pt tiles 12 in, separators from the text; the description and the reading one line each (the card's
+   224 pt "Copies nightly backups to cold storage." is Geist 12.5) in a 95 pt row. */
+.ui-workspace-list {
+  --ui-icon-tile-size: 36px;
+  --ui-list-media-row-padding: 7px 12px 6px;
+  --ui-list-separator-inset: 60px;
+  --ui-list-subtitle-font-size: 12.5px;
+  --ui-list-subtitle-line-height: 18px;
+}
+/* The filter's name and the count share a line, at either end. */
+.summary { display: flex; justify-content: space-between; gap: 8px; }
 
-/* Detail: the tile, name and reading with the state pill at the top right; groups 16 apart */
-.ui-workspace-detail-back { margin-inline-start: 8px; }
-.detail { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding: 4px 16px 24px; }
-.service-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.service-name { font: var(--fleet-font-headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.description { flex: 1; min-width: 0; }
+/* Inspector: its large title 5.5 lower than the list's; 44 pt settings rows, the description wrapping in the row's
+   trailing 186 pt as the card sets it ("Refreshes the workspace / search index.", 48 tall). */
+.ui-workspace-detail { --ui-title-bar-large-title-offset: 19.5px; }
+.settings { --ui-list-inset-grouped-row-padding: 4px 16px; --ui-list-key-width: calc(100% - 198px); }

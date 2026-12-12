@@ -7,14 +7,14 @@ const wide = matchMedia('(width >= 900px)');
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const running = record => ['Running', 'Starting'].includes(serviceState(record));
 
-/** The sidebar's filters: title, glyph and what each keeps. */
+/** The sidebar's filters: title, glyph and what each keeps; `lines` is the title as the card sets it in the sidebar. */
 export const filters = [
   { key: 'all', label: 'All Services', symbol: 'tray', includes: () => true },
   { key: 'running', label: 'Running', symbol: 'play.circle', includes: running },
   { key: 'stopped', label: 'Stopped', symbol: 'stop.circle', includes: record => serviceState(record) === 'Stopped' },
   { key: 'failed', label: 'Failed', symbol: 'exclamationmark.triangle', includes: record => serviceState(record) === 'Failed' },
-  { key: 'auto', label: 'Start Automatically', symbol: 'power', includes: automatic },
-];
+  { key: 'auto', label: 'Start Automatically', lines: ['Start', 'Automatically'], symbol: 'power', includes: automatic },
+].map(option => ({ lines: [option.label], ...option }));
 const emptyFilter = {
   running: 'No service is running right now.', stopped: 'No service is stopped right now.',
   failed: 'No service has failed.', auto: 'No service starts automatically.',
@@ -23,7 +23,7 @@ const emptyFilter = {
 export const app = $state({
   inventory: null, selection: '', filter: 'all', query: '',
   status: null, detail: null, detailMessage: '', filtersOpen: false, showDetail: false,
-  compact: compact.matches, wide: wide.matches, busy: '', actionError: '', descriptionDraft: null,
+  compact: compact.matches, wide: wide.matches, busy: '', actionError: '', descriptionDraft: null, editingDescription: false,
 });
 
 let listRequest;
@@ -100,6 +100,7 @@ function clearSelection() {
   app.detail = null;
   app.detailMessage = '';
   app.descriptionDraft = null;
+  app.editingDescription = false;
   showList(false);
 }
 
@@ -121,6 +122,7 @@ export function choose(unit) {
   if (unit !== app.selection) {
     app.actionError = '';
     app.descriptionDraft = null;
+    app.editingDescription = false;
   }
   app.selection = unit;
   app.showDetail = true;
@@ -220,11 +222,27 @@ export const configure = settings => change('', {
   method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(settings),
 });
 
-export async function saveDescription() {
+/** The description reads as the card sets it (wrapping, at the trailing edge); choosing it edits it in place (decision 010). */
+export function editDescription() {
+  app.editingDescription = true;
+  void tick().then(() => element('description-field')?.becomeFirstResponder());
+}
+
+/** Return or leaving the field saves; Escape puts the saved text back. A keyboard ending returns focus to the row. */
+export async function saveDescription({ returnFocus = false } = {}) {
   const draft = app.descriptionDraft;
   app.descriptionDraft = null;
-  if (draft === null || app.busy || draft.trim() === (app.detail?.description ?? '')) return;
-  if (!await configure({ description: draft.trim() })) app.descriptionDraft = draft;
+  app.editingDescription = false;
+  if (draft !== null && !app.busy && draft.trim() !== (app.detail?.description ?? '')) {
+    if (!await configure({ description: draft.trim() })) app.descriptionDraft = draft;
+  }
+  if (returnFocus) void focus(app.descriptionDraft === null ? 'description-row' : 'description-field');
+}
+
+export function revertDescription() {
+  app.descriptionDraft = null;
+  app.editingDescription = false;
+  void focus('description-row');
 }
 
 export function start() {

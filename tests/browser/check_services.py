@@ -118,6 +118,8 @@ def managed_fixture(page, host):
     """Provider-blocked states (NEOC-614) built against the fixture provider that can change services."""
     worker = next(service for service in DESIGN_SERVICES if service["unit"] == "index-worker")
     expect(page.get_by_test_id("count")).to_contain_text("3 running of 6")
+    # The card draws no Refresh control: the list refreshes on its own (story 011).
+    expect(page.get_by_test_id("refresh")).to_have_count(0)
     expect(page.get_by_test_id("filter-auto")).to_contain_text("5")
     row(page, worker).tap()
     detail = page.get_by_test_id("detail")
@@ -134,9 +136,15 @@ def managed_fixture(page, host):
     page.get_by_test_id("setting-autostart").tap()
     expect(page.get_by_test_id("setting-autostart")).to_have_attribute("aria-checked", "false")
     expect(page.get_by_test_id("filter-auto")).to_contain_text("4")
-    page.get_by_test_id("setting-description").locator("input").fill("Rebuilds the search index.")
+    # The description reads as the card wraps it; choosing the row edits it in place and Return hands focus back.
+    description = page.get_by_test_id("setting-description")
+    expect(description).to_contain_text(worker["description"])
+    description.tap()
+    page.get_by_test_id("setting-description-field").locator("input").fill("Rebuilds the search index.")
     page.keyboard.press("Enter")
     expect(row(page, worker)).to_contain_text("Rebuilds the search index.")
+    expect(description).to_contain_text("Rebuilds the search index.")
+    expect(description).to_be_focused()
     page.get_by_test_id("action-restart").focus()
     page.keyboard.press("Enter")
     expect(detail).to_contain_text("Restarted just now")

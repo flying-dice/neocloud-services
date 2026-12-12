@@ -1,7 +1,8 @@
 <script>
   import { UIMenu, UIMenuAction } from '../node_modules/uikit-lit/dist/foundation/menu.js';
-  import IconTile from './IconTile.svelte';
-  import { app, backLabel, capabilities, configure, currentFilter, perform, saveDescription, showList } from './services.svelte.js';
+  import {
+    app, backLabel, capabilities, configure, currentFilter, editDescription, perform, revertDescription, saveDescription, showList,
+  } from './services.svelte.js';
   import { automatic, definition, description, detailLine, isUp, look, restartLabel, restartPolicies, startAutomatically, state } from './service.js';
 
   let record = $derived(app.detail);
@@ -20,7 +21,7 @@
   });
 
   function editKey(event) {
-    if (event.key === 'Escape') app.descriptionDraft = null;
+    if (event.key === 'Escape') revertDescription();
   }
 </script>
 
@@ -38,7 +39,7 @@
         shows-menu-as-primary-action menu={moreMenu()} disabled={busy} data-testid="detail-more"></ui-button>
     {/if}
   </header>
-  <div class="ui-workspace-scroll detail" data-testid="detail">
+  <div class="ui-workspace-scroll ui-detail-stack" data-testid="detail">
     {#if !record}
       <ui-content-unavailable-view layout="compact" heading-level="3" data-testid="detail-status" role="status"
         image={app.selection ? 'questionmark' : 'gearshape.2'}
@@ -46,10 +47,10 @@
         secondary-text={app.detailMessage || 'Select an approved service to see its status and settings.'}></ui-content-unavailable-view>
     {:else}
       {@const { tone, badge, symbol } = look(record)}
-      <header class="service-heading">
-        <IconTile {tone} {symbol} />
+      <header class="ui-inspector-header">
+        <ui-icon-tile image={symbol} point-size="24" data-tone={tone}></ui-icon-tile>
         <div class="ui-list-content">
-          <h3 class="service-name">{record.unit}</h3>
+          <h3 class="ui-inspector-header-title">{record.unit}</h3>
           {#if app.busy === record.unit}
             <p class="ui-list-footnote ui-list-secondary"><ui-activity-indicator-view indicator-style="medium"></ui-activity-indicator-view>
               <span>Waiting for the operating system</span></p>
@@ -80,7 +81,7 @@
         {@const editable = offered.has('configure') && !busy}
         <section class="ui-section" aria-labelledby="settings-title">
           <h4 id="settings-title" class="ui-section-header">Settings</h4>
-          <ul class="ui-list ui-list--inset-grouped">
+          <ul class="ui-list ui-list--inset-grouped settings">
             <li class="ui-list-row">
               <span class="ui-list-content">Start Automatically</span>
               {#if offered.has('configure')}
@@ -93,24 +94,38 @@
             <li class="ui-list-row">
               <span class="ui-list-content">Restart Policy</span>
               {#if offered.has('configure') && record.restart_policy}
-                <ui-button configuration="plain" title={restartLabel(record)} image="chevron.up.chevron.down" image-placement="trailing"
-                  symbol-point-size="12" shows-menu-as-primary-action menu={restartMenu(record.restart_policy)} disabled={!editable}
+                <!-- A pop-up button, as the card draws it: the choice in the tint, a space, then its chevron. -->
+                <ui-button configuration="plain" corner-style="capsule" title={restartLabel(record)} image-padding="3" shows-menu-as-primary-action
+                  changes-selection-as-primary-action menu={restartMenu(record.restart_policy)} disabled={!editable}
                   data-testid="setting-restart"></ui-button>
               {:else}
                 <span>{restartLabel(record)}</span>
               {/if}
             </li>
-            <li class="ui-list-row ui-list-row--value">
-              <span class="ui-list-key">Description</span>
-              {#if offered.has('configure')}
-                <!-- svelte-ignore a11y_no_static_element_interactions (a text field: Escape puts the description back) -->
-                <ui-text-field class="description" text={app.descriptionDraft ?? record.description ?? ''} placeholder="None"
-                  textAlignment="right" accessibility-label="Description" return-key-type="done" maxlength="1000" disabled={!editable}
-                  data-testid="setting-description"
-                  oneditingChanged={event => { app.descriptionDraft = event.detail.text; }}
-                  onprimaryActionTriggered={saveDescription} oneditingDidEnd={saveDescription} onkeydown={editKey}></ui-text-field>
+            <li>
+              {#if offered.has('configure') && (app.editingDescription || app.descriptionDraft !== null)}
+                <div class="ui-list-row ui-list-row--value">
+                  <span class="ui-list-key">Description</span>
+                  <!-- svelte-ignore a11y_no_static_element_interactions (a text field: Escape puts the description back) -->
+                  <ui-text-field id="description-field" text={app.descriptionDraft ?? record.description ?? ''} placeholder="None"
+                    textAlignment="right" accessibility-label="Description" return-key-type="done" maxlength="1000" disabled={!editable}
+                    data-testid="setting-description-field"
+                    oneditingChanged={event => { app.descriptionDraft = event.detail.text; }}
+                    onprimaryActionTriggered={() => saveDescription({ returnFocus: true })} oneditingDidEnd={() => saveDescription()}
+                    onkeydown={editKey}></ui-text-field>
+                </div>
+              {:else if offered.has('configure')}
+                <!-- The card's description: wrapping at the trailing edge. Choosing the row edits it in place (decision 010). -->
+                <button id="description-row" class="ui-list-row ui-list-row--value" type="button" disabled={!editable}
+                  aria-label={'Description: ' + description(record)} data-testid="setting-description" onclick={editDescription}>
+                  <span class="ui-list-key">Description</span>
+                  <span class="ui-list-value">{record.description || 'None'}</span>
+                </button>
               {:else}
-                <span class="ui-list-value">{description(record)}</span>
+                <div class="ui-list-row ui-list-row--value">
+                  <span class="ui-list-key">Description</span>
+                  <span class="ui-list-value">{description(record)}</span>
+                </div>
               {/if}
             </li>
           </ul>
