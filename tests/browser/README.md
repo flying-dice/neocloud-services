@@ -3,6 +3,10 @@
 Chromium and WebKit exercise keyboard and touch input against the public files
 from the sealed Services release. An in-memory API fixture mirrors the qualified
 scoped provider's service readings. All services and PIDs are fixture records only.
+One case serves the approved design's services from a fixture provider that also
+starts, stops and configures them (`ScopedServices(capabilities=...)`), so the
+states blocked on the platform (NEOC-614) are built and checked before the live
+provider offers them. The qualified provider never reports these capabilities.
 The NeoCloud host acceptance independently verifies the deployed provider.
 
 Pass the extracted public directory from the Linux Services release. To create an

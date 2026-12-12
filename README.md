@@ -24,12 +24,11 @@ python3 -I scripts/check_links.py requirements
 python3 -m unittest discover -s tests
 npm ci --ignore-scripts --no-audit --no-fund
 npm run build
-node --check app/public/app.js
-node --check app/public/service.js
-git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
 python3 scripts/package_release.py v0.1.0-fleet.1 dist
 python3 scripts/package_sealed.py v0.1.0-fleet.1 dist --neoc /path/to/neoc
 ```
+
+The window is a Svelte 5 app (`src/`) on the Fleet UI Kit pinned in `package.json`; `npm run build` writes the release files to `app/public/`, which is not committed. `npm run dev` serves it with Vite; set `SERVICES_API_ORIGIN` to an installed node to proxy `/api`.
 
 The release workflow builds a source tarball and a sealed Linux archive with the pinned neoc 0.4.0-alpha.2 CLI. Install the archive on a scratch node with the declared permissions before catalog registration. The public `GET /apps/services/api/health` checks app loading.
 

@@ -27,7 +27,9 @@ def serve(public_dir, api):
                 self.path = f"{MOUNT}/index.html"
                 return super().do_GET()
             if path.startswith(f"{MOUNT}/api/"):
-                status, result = api.reply(self.command, path.removeprefix(MOUNT), self.headers.get("Authorization"))
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(length)) if length else None
+                status, result = api.reply(self.command, path.removeprefix(MOUNT), self.headers.get("Authorization"), body)
                 body = json.dumps(result).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -72,12 +74,43 @@ FAILED = unit("failed.service", "Scheduled reporting", active="failed", sub="fai
 UNREADABLE = {"unit": "gone.service", "ok": False, "load": "not-found", "error": "the unit is not-found"}
 
 
+def managed(name, description, *, active, sub, enabled, detail, policy, program, arguments, user, symbol, pid=0):
+    """A reading from a provider that can also start, stop and configure services (the approved design's data)."""
+    return dict(unit(name, description, active=active, sub=sub, enabled=enabled, pid=pid), detail=detail,
+                restart_policy=policy, program=program, arguments=arguments, working_directory="/srv/atlas",
+                environment=[], user=user, defined_in=f"{name}.service", symbol=symbol)
+
+
+# The approved Services card: six services, three running, one failed, five starting automatically.
+DESIGN_SERVICES = (
+    managed("archive-sync", "Copies nightly backups to cold storage.", active="inactive", sub="dead", enabled="enabled",
+            detail="Last finished at 02:02", policy="never", program="/opt/atlas/archive-sync", arguments=["--nightly"], user="backup", symbol="archivebox"),
+    managed("atlas-gateway", "Routes traffic to workspace apps.", active="active", sub="running", enabled="enabled", pid=812,
+            detail="Active for 6 hours", policy="always", program="/opt/atlas/gateway", arguments=["--port", "8443"], user="workspace", symbol="point.3.connected.trianglepath.dotted"),
+    managed("disk-watch", "Checks storage health and free space.", active="active", sub="running", enabled="enabled", pid=233,
+            detail="Active for 2 days", policy="on-failure", program="/opt/atlas/disk-watch", arguments=[], user="root", symbol="externaldrive"),
+    managed("index-worker", "Refreshes the workspace search index.", active="failed", sub="failed", enabled="enabled",
+            detail="Exited with code 1 at 09:34", policy="on-failure", program="/opt/atlas/index-worker",
+            arguments=["--every", "60"], user="workspace", symbol="magnifyingglass"),
+    managed("mail-queue", "Delivers outbound notifications.", active="active", sub="running", enabled="enabled", pid=901,
+            detail="Active for 6 hours", policy="on-failure", program="/opt/atlas/mail-queue", arguments=[], user="mail", symbol="envelope"),
+    managed("preview-server", "Serves local previews on request.", active="inactive", sub="dead", enabled="manual",
+            detail="Stopped at 08:12", policy="never", program="/opt/atlas/preview", arguments=["--local"], user="workspace", symbol="macwindow"),
+)
+ACTIONS = {
+    "start": dict(active="active", sub="running", main_pid=4242, detail="Active for a few seconds"),
+    "stop": dict(active="inactive", sub="dead", main_pid=0, detail="Stopped just now"),
+    "restart": dict(active="active", sub="running", main_pid=4243, detail="Restarted just now"),
+}
+
+
 class ScopedServices:
     """Device-independent fixture for the qualified Services app API."""
 
-    def __init__(self):
+    def __init__(self, *, rows=None, capabilities=()):
         self.lock = Lock()
-        self.rows = [STARTING, UNREADABLE, RUNNING, STOPPED, FAILED]
+        self.rows = [dict(row) for row in rows] if rows else [STARTING, UNREADABLE, RUNNING, STOPPED, FAILED]
+        self.capabilities = list(capabilities)
         self.available = True
         self.requests = []
 
@@ -87,11 +120,13 @@ class ScopedServices:
             if rows is not None:
                 self.rows = list(rows)
 
-    def reply(self, method, path, authorization):
+    def reply(self, method, path, authorization, body=None):
         with self.lock:
             self.requests.append((method, path, authorization))
             if (method, path) == ("GET", "/api/health"):
                 return 200, {"status": "ok"}
+            if self.capabilities and method in ("POST", "PATCH"):
+                return self.change(method, path, body)
             if method != "GET":
                 return 404, {"error": "Not found."}
 
@@ -112,8 +147,27 @@ class ScopedServices:
                 }
             if service is not None:
                 return 200, service
+            manager = {"kind": "systemd", "available": True, "reason": None}
+            if self.capabilities:
+                manager["capabilities"] = self.capabilities
             return 200, {
-                "manager": {"kind": "systemd", "available": True, "reason": None},
+                "manager": manager,
                 "services": self.rows,
                 "failed": sum(not row["ok"] for row in self.rows),
             }
+
+    def change(self, method, path, body):
+        """The fixture provider's service changes: start, stop and restart, and the editable settings."""
+        match = re.fullmatch(r"/api/services/([^/]+)(?:/(start|stop|restart))?", path)
+        row = match and next((row for row in self.rows if row["unit"] == unquote(match[1])), None)
+        if row is None:
+            return 404, {"error": "Not found."}
+        if method == "POST" and match[2] and "control" in self.capabilities:
+            row.update(ACTIONS[match[2]])
+            return 200, row
+        settings = {"enabled", "restart_policy", "description"}
+        if method == "PATCH" and not match[2] and "configure" in self.capabilities and isinstance(body, dict) \
+                and body and set(body) <= settings:
+            row.update(body)
+            return 200, row
+        return 422, {"error": "The service manager did not accept that change."}

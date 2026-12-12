@@ -1,0 +1,29 @@
+/* What the approved Services card has of its own (neocloud-apps/design/2026-12-03-migration-review/13-services.png).
+   The accent is the window's tint-color (App.svelte); everything else is the kit's. */
+
+/* The card's dividers: about 225 and 560 at 1032 wide, 320 for the list beside the overlay filters. */
+.ui-workspace {
+  --ui-workspace-primary-width: clamp(196px, 21.8vw, 280px);
+  --ui-workspace-list-width: clamp(280px, 32.46vw, 340px);
+  --ui-workspace-medium-list-width: 320px;
+}
+
+/* Sidebar: filters 12 in from the pane, the service manager at the foot */
+.filters { padding: 4px 12px 12px; }
+.manager { margin: 0; padding: 12px 16px; }
+
+/* List: 36 pt service tiles; search, summary and list 16 in */
+:is(.ui-list-row--media, .service-heading) .ui-list-icon-tile { --ui-icon-tile-size: 36px; }
+.search { display: flex; margin: 0 16px 8px; }
+.readings { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 0 16px 24px; }
+.caption { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; color: var(--ui-list-secondary); }
+.caption strong { color: var(--ui-tint); font-weight: 600; }
+.notice { margin: 0; font-size: 13px; color: var(--ui-list-secondary); }
+.reading { font-size: 15px; line-height: 20px; }
+
+/* Detail: the tile, name and reading with the state pill at the top right; groups 16 apart */
+.ui-workspace-detail-back { margin-inline-start: 8px; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; padding: 4px 16px 24px; }
+.service-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.service-name { font: var(--fleet-font-headline); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.description { flex: 1; min-width: 0; }

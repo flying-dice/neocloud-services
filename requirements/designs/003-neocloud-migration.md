@@ -16,6 +16,8 @@ An operator-installed, authenticated loopback provider returns status for approv
 
 The provider supports load and activity status, start mode, description, process ID, and, on Windows, exit code. Settings and Definition values the provider did not report say Not Available. Deployment requires the dedicated loopback endpoint and provider bearer credential.
 
+The window is built as a Svelte app on the shared Fleet UI Kit. Following the [portfolio decisions of 12 December 2026](https://github.com/flying-dice/neocloud-apps/blob/main/design/2026-12-12-portfolio-decisions.md), Start, Stop and Restart, the Start Automatically switch, the Restart Policy menu, the editable description and the Definition values are built against a fixture provider that reports `manager.capabilities` (`control`, `configure`) and those fields. The qualified provider reports neither, so the release keeps the read-only view, Not Available values and the note that the service manager does not change these settings. The live wiring is tracked in [NEOC-614](https://flying-dice.atlassian.net/browse/NEOC-614).
+
 The following captures show the approved Windows SCM services on a disposable NeoCloud node running sealed revision `f500957a53278bef`.
 
 | Appearance | iPad | iPhone |

@@ -7,7 +7,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from fixture import (
-    FAILED, MANAGER_REASON, RUNNING, STARTING, STOPPED, UNREADABLE, ScopedServices, serve,
+    DESIGN_SERVICES, FAILED, MANAGER_REASON, RUNNING, STARTING, STOPPED, UNREADABLE, ScopedServices, serve,
 )
 
 WIDE = {"width": 1100, "height": 780}
@@ -25,7 +25,7 @@ def cold_start(page, mount, host):
         requests_before_ui.append(tuple(host.requests))
         route.continue_()
 
-    page.route("**/uikit.js", serve_ui)
+    page.route("**/assets/*.js", serve_ui)
     page.goto(f"{mount}/")
     expect(row(page, RUNNING)).to_be_visible()
     assert requests_before_ui == [()]
@@ -55,13 +55,13 @@ def filter_keyboard(page, host):
     filters["running"].tap()
     expect(row(page, STARTING)).to_be_visible()
     expect(row(page, STOPPED)).to_be_hidden()
-    search = page.get_by_test_id("search")
+    search = page.get_by_test_id("search").locator("input")
     search.fill("INDEX")
     expect(row(page, RUNNING)).to_be_visible()
     expect(row(page, STARTING)).to_be_hidden()
     expect(filters["running"]).to_contain_text("2")
     search.fill("typo")
-    expect(page.get_by_test_id("empty")).to_contain_text("No matching services")
+    expect(page.get_by_test_id("empty")).to_contain_text("No matching services", ignore_case=True)
     expect(page.get_by_test_id("empty")).to_contain_text("typo")
     search.fill("   ")
     expect(row(page, STARTING)).to_be_visible()
@@ -77,7 +77,7 @@ def filter_keyboard(page, host):
     page.keyboard.press("Enter")
     expect(page.get_by_test_id("detail")).to_contain_text(RUNNING["unit"])
     expect(result).to_have_attribute("aria-current", "true")
-    expect(filters["running"]).to_have_attribute("aria-pressed", "true")
+    expect(filters["running"]).to_have_attribute("aria-current", "true")
     search.fill("")
     filters["stopped"].tap()
     expect(row(page, STOPPED)).to_be_visible()
@@ -103,7 +103,7 @@ def refresh(page, host):
     detail = page.get_by_test_id("detail")
     expect(detail).to_contain_text("Running")
     host.configure(available=False)
-    status = page.get_by_test_id("status-message")
+    status = page.get_by_test_id("status")
     stale = re.compile(r"stale|last (reading|known)", re.I)
     expect(status).to_contain_text(stale, timeout=7500)
     expect(row(page, RUNNING)).to_be_visible()
@@ -114,14 +114,45 @@ def refresh(page, host):
     expect(status).to_be_hidden()
 
 
+def managed_fixture(page, host):
+    """Provider-blocked states (NEOC-614) built against the fixture provider that can change services."""
+    worker = next(service for service in DESIGN_SERVICES if service["unit"] == "index-worker")
+    expect(page.get_by_test_id("count")).to_contain_text("3 running of 6")
+    expect(page.get_by_test_id("filter-auto")).to_contain_text("5")
+    row(page, worker).tap()
+    detail = page.get_by_test_id("detail")
+    for text in ("Failed", "Exited with code 1 at 09:34", "On Failure", "/opt/atlas/index-worker", "--every", "workspace"):
+        expect(detail).to_contain_text(text)
+    expect(detail).not_to_contain_text("does not change these settings")
+    expect(page.get_by_test_id("setting-autostart")).to_have_attribute("aria-checked", "true")
+    toggle = page.get_by_test_id("action-toggle")
+    expect(toggle).to_have_text("Start")
+    toggle.tap()
+    expect(toggle).to_have_text("Stop")
+    expect(row(page, worker)).to_contain_text("Running")
+    expect(page.get_by_test_id("count")).to_contain_text("4 running of 6")
+    page.get_by_test_id("setting-autostart").tap()
+    expect(page.get_by_test_id("setting-autostart")).to_have_attribute("aria-checked", "false")
+    expect(page.get_by_test_id("filter-auto")).to_contain_text("4")
+    page.get_by_test_id("setting-description").locator("input").fill("Rebuilds the search index.")
+    page.keyboard.press("Enter")
+    expect(row(page, worker)).to_contain_text("Rebuilds the search index.")
+    page.get_by_test_id("action-restart").focus()
+    page.keyboard.press("Enter")
+    expect(detail).to_contain_text("Restarted just now")
+    changes = [(method, path) for method, path, _ in host.requests if method != "GET"]
+    assert changes == [("POST", "/api/services/index-worker/start"), ("PATCH", "/api/services/index-worker"),
+                       ("PATCH", "/api/services/index-worker"), ("POST", "/api/services/index-worker/restart")], changes
+
+
 def unavailable_then_empty(page, host):
     status = page.get_by_test_id("status")
     expect(status).to_contain_text("No Service Manager", ignore_case=True)
-    expect(page.get_by_test_id("status-message")).to_contain_text(MANAGER_REASON)
+    expect(status).to_contain_text(MANAGER_REASON)
     host.configure(rows=())
     page.get_by_test_id("retry").tap()
     expect(page.get_by_test_id("empty")).to_contain_text("No Services", ignore_case=True)
-    expect(status).not_to_contain_text("No Service Manager", ignore_case=True)
+    expect(status).to_be_hidden()
 
 
 def compact(page, host):
@@ -143,7 +174,8 @@ def compact(page, host):
 
 
 def run(browser, public_dir, check, viewport, scheme):
-    host = ScopedServices()
+    host = ScopedServices(rows=DESIGN_SERVICES, capabilities=("control", "configure")) \
+        if check is managed_fixture else ScopedServices()
     if check is unavailable_then_empty:
         host.configure(available=False)
     with serve(public_dir, host) as mount:
@@ -176,7 +208,9 @@ def run(browser, public_dir, check, viewport, scheme):
             assert (max(red, green, blue) < 128) == (scheme == "dark"), background
             assert not errors, errors
             expect(page.locator('input[type=password]')).to_have_count(0)
-            assert all(method == "GET" and auth is None for method, _, auth in host.requests), host.requests
+            assert all(auth is None for _, _, auth in host.requests), host.requests
+            if not host.capabilities:
+                assert all(method == "GET" for method, _, _ in host.requests), host.requests
         finally:
             context.close()
 
@@ -187,12 +221,14 @@ def main():
     parser.add_argument("--public-dir", type=Path, required=True)
     parser.add_argument("--browser-executable", type=Path, help="Use an existing local browser binary")
     args = parser.parse_args()
-    for relative in ("index.html", "app.js", "app.css", "uikit.js"):
-        asset = args.public_dir / relative
-        if not asset.is_file():
+    for relative in ("index.html", "notices.txt"):
+        if not (args.public_dir / relative).is_file():
             parser.error(f"the extracted public directory is missing {relative}")
+    for pattern in ("assets/*.js", "assets/*.css"):
+        if len(list(args.public_dir.glob(pattern))) != 1:
+            parser.error(f"the extracted public directory needs one {pattern}")
     cases = [(check, WIDE, "light") for check in (
-        cold_start, partial_list, filter_keyboard, read_only, refresh, unavailable_then_empty,
+        cold_start, partial_list, filter_keyboard, read_only, managed_fixture, refresh, unavailable_then_empty,
     )] + [(compact, COMPACT, scheme) for scheme in ("light", "dark")]
     failures = []
     with sync_playwright() as playwright:
