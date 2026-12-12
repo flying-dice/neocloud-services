@@ -137,7 +137,7 @@
         </section>
         <section class="ui-section" aria-labelledby="definition-title">
           <h4 id="definition-title" class="ui-section-header">Definition</h4>
-          <dl class="ui-list ui-list--inset-grouped">
+          <dl class="ui-list ui-list--inset-grouped definition">
             {#each facts as [name, value, mono] (name)}
               <div class="ui-list-row ui-list-row--value">
                 <dt class="ui-list-key">{name}</dt>

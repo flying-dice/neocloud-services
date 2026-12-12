@@ -1,18 +1,20 @@
 /* What the approved Services card has of its own (neocloud-apps/design/2026-12-03-migration-review/13-services.png):
    placement and the kit's per-card hooks. The accent is the window's tint-color (App.svelte); everything else is the kit's. */
 
-/* The card's dividers: about 225 and 560 at 1032 wide, 320 for the list beside the overlay filters; the phone's Back
-   8 in, the service manager at the sidebar's foot. */
+/* The card's dividers: 225 and 560 at 1032 wide, scaling with the window (product owner, 13 December); 320 for the list
+   beside the overlay filters; the phone's Back 8 in, the service manager at the sidebar's foot. */
 .ui-workspace {
-  --ui-workspace-primary-width: clamp(196px, 21.8vw, 280px);
-  --ui-workspace-list-width: clamp(280px, 32.46vw, 340px);
+  --ui-workspace-primary-width: calc(100vw * 225 / 1032);
+  --ui-workspace-list-width: calc(100vw * 335 / 1032);
   --ui-workspace-medium-list-width: 320px;
   --ui-workspace-detail-back-inset: 8px;
   --ui-workspace-pane-foot-padding: 10px 16px 12px;
 }
 
-/* Sidebar: 44 pt filter rows 11 apart (a 55 pt pitch). */
-.filters { --ui-list-spaced-gap: 11px; --ui-list-sidebar-row-padding: 0 12px; }
+/* Sidebar: 44 pt filter rows 11 apart (a 55 pt pitch); on the iPad its bar 74 tall, the tile and title centred 37 down
+   and the rows 18 lower than the Kit's 56 pt bar puts them. */
+.filters { --ui-list-spaced-gap: 11px; --ui-list-sidebar-row-padding: 0 12px 0 8px; }
+@media (width >= 700px) { .ui-workspace-primary { --ui-title-bar-height: 74px; } }
 
 /* List: 36 pt tiles 12 in, separators from the text; the description and the reading one line each (the card's
    224 pt "Copies nightly backups to cold storage." is Geist 12.5) in a 95 pt row. */
@@ -23,10 +25,17 @@
   --ui-list-subtitle-font-size: 12.5px;
   --ui-list-subtitle-line-height: 18px;
 }
-/* The filter's name and the count share a line, at either end. */
+/* The list's head: the search field 6 under the large title, the filter's name and the count 10.5 under it (11.5 on
+   the iPad), the rows 11 under that (11.5). The filter's name and the count share a line, at either end. */
+.ui-workspace-list { --ui-list-header-padding: 6px 16px 11px; --ui-list-header-gap: 10.5px; }
+@media (width >= 700px) { .ui-workspace-list { --ui-list-header-padding: 6px 16px 11.5px; --ui-list-header-gap: 11.5px; } }
 .summary { display: flex; justify-content: space-between; gap: 8px; }
 
-/* Inspector: its large title 5.5 lower than the list's; 44 pt settings rows, the description wrapping in the row's
-   trailing 186 pt as the card sets it ("Refreshes the workspace / search index.", 48 tall). */
+/* Inspector: its large title 5.5 lower than the list's, its header 12 under the bar and its groups 20 apart (the Kit's
+   22 pt sides); 44 pt settings rows, the description wrapping in the row's trailing 186 pt as the card sets it
+   ("Refreshes the workspace / search index.", 48 tall). */
 .ui-workspace-detail { --ui-title-bar-large-title-offset: 19.5px; }
+@media (width >= 700px) { .ui-workspace-detail { --ui-detail-stack-padding-top: 12px; --ui-detail-stack-gap: 20px; } }
 .settings { --ui-list-inset-grouped-row-padding: 4px 16px; --ui-list-key-width: calc(100% - 198px); }
+/* Definition: the card's 46.5 pt rows, the key and value centred in a one-line row */
+.definition { --ui-list-inset-grouped-row-min-height: 46.5px; --ui-list-inset-grouped-row-padding: 13.25px 16px; }
